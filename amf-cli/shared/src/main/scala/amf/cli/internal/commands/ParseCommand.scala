@@ -15,9 +15,9 @@ class ParseCommand(override val platform: Platform) extends TranslateCommand(pla
     val parserConfig = origConfig.copy(outputFormat = Some("AMF Graph"), outputMediaType = Some(`application/ld+json`))
     val res = for {
       newConf         <- processDialects(parserConfig, configuration)
-      (model, specId) <- parseInput(parserConfig, newConf)
+      (model, specId, inputFile) <- parseInput(parserConfig, newConf)
       _               <- checkValidation(parserConfig, model, specId, configuration)
-      model           <- resolve(parserConfig, model, specId, configuration)
+      model           <- resolve(parserConfig, model, specId, inputFile, configuration)
       generated       <- generateOutput(parserConfig, model, configuration)
     } yield {
       generated
