@@ -13,7 +13,7 @@ val ivyLocal = Resolver.file("ivy", file(Path.userHome.absolutePath + "/.ivy2/lo
 
 name := "amf"
 
-ThisBuild / organization := "com.github.amlorg"
+ThisBuild / organization := "me.ivlievy.github"
 ThisBuild / version      := versions("amf.apicontract")
 ThisBuild / scalaVersion := "2.12.20"
 
@@ -46,15 +46,10 @@ val commonSettings = Common.settings ++ Common.publish ++ Seq(
 )
 
 val amlVersion = versions("amf.aml")
-
-lazy val amlJVMRef = ProjectRef(Common.workspaceDirectory / "amf-aml", "amlJVM")
-lazy val amlJSRef  = ProjectRef(Common.workspaceDirectory / "amf-aml", "amlJS")
 lazy val amlLibJVM = "com.github.amlorg" %% "amf-aml"      % amlVersion
 lazy val amlLibJS  = "com.github.amlorg" %% "amf-aml_sjs1" % amlVersion
 
-lazy val rdfJVMRef = ProjectRef(Common.workspaceDirectory / "amf-aml", "rdfJVM")
 lazy val rdfLibJVM = "com.github.amlorg" %% "amf-rdf"      % amlVersion
-lazy val rdfJSRef  = ProjectRef(Common.workspaceDirectory / "amf-aml", "rdfJS")
 lazy val rdfLibJS  = "com.github.amlorg" %% "amf-rdf_sjs1" % amlVersion
 
 lazy val defaultProfilesGenerationTask = TaskKey[Unit](
@@ -73,6 +68,10 @@ lazy val shapes = crossProject(JSPlatform, JVMPlatform)
   .in(file("./amf-shapes"))
   .settings(commonSettings)
   .jvmSettings(
+    libraryDependencies += amlLibJVM,
+    Compile / packageDoc / artifactPath := baseDirectory.value / "target" / "artifact" / "amf-shapes-javadoc.jar"
+  )
+  .jvmSettings(
     libraryDependencies += "org.scala-js"                     %% "scalajs-stubs"          % "1.1.0" % "provided",
     libraryDependencies += "com.github.everit-org.json-schema" % "org.everit.json.schema" % "1.12.2" excludeAll (
       ExclusionRule(organization = "org.json", name = "json"),
@@ -90,6 +89,7 @@ lazy val shapes = crossProject(JSPlatform, JVMPlatform)
     Compile / packageDoc / artifactPath := baseDirectory.value / "target" / "artifact" / "amf-shapes-javadoc.jar"
   )
   .jsSettings(
+    libraryDependencies += amlLibJS,
     scalaJSLinkerConfig ~= { _.withModuleKind(ModuleKind.CommonJSModule) },
     Compile / fullOptJS / artifactPath := baseDirectory.value / "target" / "artifact" / "amf-shapes-module.js",
     npmDependencies ++= npmDeps
@@ -99,13 +99,11 @@ lazy val shapes = crossProject(JSPlatform, JVMPlatform)
 lazy val shapesJVM =
   shapes.jvm
     .in(file("./amf-shapes/jvm"))
-    .sourceDependency(amlJVMRef, amlLibJVM)
     .disablePlugins(SonarPlugin)
 
 lazy val shapesJS =
   shapes.js
     .in(file("./amf-shapes/js"))
-    .sourceDependency(amlJSRef, amlLibJS)
     .disablePlugins(SonarPlugin, ScoverageSbtPlugin)
     .settings(
       scalaJSLinkerConfig ~= { _.withModuleKind(ModuleKind.CommonJSModule) },
@@ -133,12 +131,14 @@ lazy val apiContract = crossProject(JSPlatform, JVMPlatform)
   )
   .dependsOn(shapes)
   .jvmSettings(
+    libraryDependencies += amlLibJVM,
     libraryDependencies += "org.scala-js"   %% "scalajs-stubs" % "1.1.0"  % "provided",
     libraryDependencies += "org.reflections" % "reflections"   % "0.10.2" % Test,
     Compile / packageDoc / artifactPath := baseDirectory.value / "target" / "artifact" / "amf-api-contract-javadoc.jar",
     Compile / packageBin / mappings += file("amf-apicontract.versions") -> "amf-apicontract.versions"
   )
   .jsSettings(
+    libraryDependencies += amlLibJS,
     scalaJSLinkerConfig ~= { _.withModuleKind(ModuleKind.CommonJSModule) },
     Compile / fullOptJS / artifactPath := baseDirectory.value / "target" / "artifact" / "amf-api-contract-module.js",
     npmDependencies ++= npmDeps
@@ -158,8 +158,6 @@ lazy val apiContractJS =
 /** ********************************************** AMF-ANTLR-SYNTAX *********************************************
   */
 
-lazy val antlrv4JVMRef = ProjectRef(Common.workspaceDirectory / "amf-antlr-ast", "antlrastJVM")
-lazy val antlrv4JSRef  = ProjectRef(Common.workspaceDirectory / "amf-antlr-ast", "antlrastJS")
 val antlr4Version      = versions("antlr4Version")
 lazy val antlrv4LibJVM = "com.github.amlorg" %% "antlr-ast"      % antlr4Version
 lazy val antlrv4LibJS  = "com.github.amlorg" %% "antlr-ast_sjs1" % antlr4Version
@@ -174,8 +172,8 @@ lazy val antlr = crossProject(JSPlatform, JVMPlatform)
   .settings(commonSettings)
   .dependsOn(apiContract)
   .jvmSettings(
-    libraryDependencies += "org.scala-js" %% "scalajs-stubs" % "1.1.0" % "provided",
     libraryDependencies += antlrv4LibJVM,
+    libraryDependencies += "org.scala-js" %% "scalajs-stubs" % "1.1.0" % "provided",
     Compile / packageDoc / artifactPath := baseDirectory.value / "target" / "artifact" / "amf-antlr-syntax-javadoc.jar",
     Compile / packageBin / mappings += file("amf-apicontract.versions") -> "amf-apicontract.versions"
   )
@@ -190,13 +188,11 @@ lazy val antlr = crossProject(JSPlatform, JVMPlatform)
 lazy val antlrJVM =
   antlr.jvm
     .in(file("./amf-antlr-syntax/jvm"))
-    .sourceDependency(antlrv4JVMRef, antlrv4LibJVM)
     .disablePlugins(SonarPlugin)
 
 lazy val antlrJS =
   antlr.js
     .in(file("./amf-antlr-syntax/js"))
-    .sourceDependency(antlrv4JSRef, antlrv4LibJS)
     .disablePlugins(SonarPlugin, ScoverageSbtPlugin)
 //    .disablePlugins(SonarPlugin, ScalaJsTypingsPlugin, ScoverageSbtPlugin)
 
@@ -352,11 +348,14 @@ lazy val cli = crossProject(JSPlatform, JVMPlatform)
   .settings(AutomaticModuleName.settings("amf.cli"))
 //  .jsSettings(TypingGenerationSettings.settings: _*)
 
-lazy val cliJVM = cli.jvm.in(file("./amf-cli/jvm")).sourceDependency(rdfJVMRef % "test", rdfLibJVM % "test")
+lazy val cliJVM =
+  cli.jvm
+    .in(file("./amf-cli/jvm"))
+    .settings(libraryDependencies += rdfLibJVM % Test)
 
 lazy val cliJS = cli.js
   .in(file("./amf-cli/js"))
-  .sourceDependency(rdfJSRef % "test", rdfLibJS % "test")
+  .settings(libraryDependencies += rdfLibJS % Test)
   .disablePlugins(SonarPlugin, ScoverageSbtPlugin)
   .enablePlugins(JSDependenciesPlugin)
 

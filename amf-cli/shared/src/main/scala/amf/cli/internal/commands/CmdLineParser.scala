@@ -10,6 +10,7 @@ object CmdLineParser {
     Raml10Profile.profile == f ||
     Raml08Profile.profile == f ||
     Oas30Profile.profile == f ||
+    Oas31Profile.profile == f ||
     Oas20Profile.profile == f ||
     AmfProfile.profile == f ||
     GrpcProfile.profile == f ||
@@ -43,7 +44,7 @@ object CmdLineParser {
           success
         } else {
           failure(
-            s"Invalid value $f, values supported: '${Raml10.id}', '${Raml08.id}', '${Oas20.id}', '${Aml.id}', '${Amf.id}', ${Grpc.id}"
+            s"Invalid value $f, values supported: '${Raml10.id}', '${Raml08.id}', '${Oas20.id}', '${Oas30.id}', '${Oas31.id}', '${Aml.id}', '${Amf.id}', ${Grpc.id}"
           )
         }
       })
@@ -62,7 +63,7 @@ object CmdLineParser {
           success
         } else {
           failure(
-            s"Invalid value $f, values supported: '${Raml10.id}', '${Raml08.id}', '${Oas20.id}', '${Aml.id}', '${Amf.id}', ${Grpc.id}"
+            s"Invalid value $f, values supported: '${Raml10.id}', '${Raml08.id}', '${Oas20.id}', '${Oas30.id}', '${Oas31.id}', '${Aml.id}', '${Amf.id}', ${Grpc.id}"
           )
         }
       })
@@ -125,7 +126,7 @@ object CmdLineParser {
               success
             } else {
               failure(
-                s"Invalid value $f, values supported: '${Raml10.id}', '${Raml08.id}', '${Oas20.id}', '${Aml.id}', '${Amf.id}', ${Grpc.id}"
+                s"Invalid value $f, values supported: '${Raml10.id}', '${Raml08.id}', '${Oas20.id}', '${Oas30.id}', '${Oas31.id}', '${Aml.id}', '${Amf.id}', ${Grpc.id}"
               )
             }
           })

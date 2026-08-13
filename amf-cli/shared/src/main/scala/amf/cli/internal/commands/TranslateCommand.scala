@@ -19,9 +19,9 @@ class TranslateCommand(override val platform: Platform) extends CommandHelper {
     implicit val context: ExecutionContext = configuration.getExecutionContext
     val res: Future[Any] = for {
       _               <- AMFInit(configuration)
-      (model, specId) <- parseInput(parserConfig, configuration)
+      (model, specId, inputFile) <- parseInput(parserConfig, configuration)
       _               <- checkValidation(parserConfig, model, specId, configuration)
-      model           <- resolve(parserConfig, model, specId, configuration)
+      model           <- resolve(parserConfig, model, specId, inputFile, configuration)
       generated       <- generateOutput(parserConfig, model, configuration)
     } yield {
       generated

@@ -21,7 +21,7 @@ class ValidateCommand(override val platform: Platform) extends CommandHelper {
     implicit val context: ExecutionContext = configuration.getExecutionContext
     val res = for {
       newConfig  <- processDialects(parserConfig, configuration)
-      (model, _) <- parseInput(parserConfig, newConfig)
+      (model, _, _) <- parseInput(parserConfig, newConfig)
       report     <- report(model, parserConfig, newConfig)
     } yield {
       processOutput(report, parserConfig)

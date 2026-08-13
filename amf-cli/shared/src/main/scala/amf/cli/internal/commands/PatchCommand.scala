@@ -19,10 +19,10 @@ class PatchCommand(override val platform: Platform) extends TranslateCommand(pla
       parserConfig.copy(outputFormat = Some("AML 1.0"), outputMediaType = Some(`application/yaml`), resolve = true)
     val res = for {
       newConfig       <- processDialects(parsingConfig, configuration)
-      (model, specId) <- parseInput(parsingConfig, newConfig)
+      (model, specId, inputFile) <- parseInput(parsingConfig, newConfig)
       _               <- checkValidation(parsingConfig, model, specId, configuration)
       model           <- rewriteTarget(parsingConfig, model)
-      model           <- resolve(parsingConfig, model, specId, configuration)
+      model           <- resolve(parsingConfig, model, specId, inputFile, configuration)
       generated       <- generateOutput(parsingConfig, model, configuration)
     } yield {
       generated
