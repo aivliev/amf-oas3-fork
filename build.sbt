@@ -316,6 +316,7 @@ lazy val cli = crossProject(JSPlatform, JVMPlatform)
   .jvmSettings(
     libraryDependencies += "org.scala-js"   %% "scalajs-stubs" % "1.1.0" % "provided",
     libraryDependencies += "org.reflections" % "reflections"   % "0.10.2",
+    libraryDependencies += "com.fasterxml.jackson.dataformat" % "jackson-dataformat-yaml" % "2.18.2",
     Compile / mainClass                     := Some("amf.cli.client.Main"),
     Compile / packageBin / packageOptions += Package.ManifestAttributes("Automatic-Module-Name" → "org.mule.amf"),
     Compile / packageBin / mappings += file("amf-apicontract.versions") -> "amf-apicontract.versions",

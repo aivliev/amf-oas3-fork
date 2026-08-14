@@ -18,6 +18,8 @@ import java.nio.file.{Files, Path, Paths, SimpleFileVisitor, StandardCopyOption}
 import java.util.zip.ZipInputStream
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.matching.Regex
+import org.json.{JSONArray, JSONObject}
+import java.util.{ArrayList, LinkedHashMap}
 
 trait CommandHelper {
   val platform: Platform
@@ -169,12 +171,144 @@ trait CommandHelper {
 
   private def normalizeRenderedOas(spec: Spec, rendered: String): String = spec match {
     case Spec.OAS30 | Spec.OAS31 =>
-      rendered
-        .replaceAll("\"x-tags\"\\s*:", "\"tags\":")
-        .replaceAll("(?ms)^\\s{2}\"consumes\"\\s*:\\s*\\[[^\\]]*\\],\\R?", "")
-        .replaceAll("(?ms)^\\s{2}\"produces\"\\s*:\\s*\\[[^\\]]*\\],\\R?", "")
-        .replaceAll("(?ms)^\\s{2}\"schemes\"\\s*:\\s*\\[[^\\]]*\\],\\R?", "")
+      val normalized = normalizeJson(new JSONObject(rendered), spec == Spec.OAS30).asInstanceOf[JSONObject]
+      normalized.toString(2)
     case _ => rendered
+  }
+
+  protected def renderOutput(spec: Spec, rendered: String, outputMediaType: Option[String]): String = {
+    val normalized = normalizeRenderedOas(spec, rendered)
+    outputMediaType match {
+      case Some(mt) if mt == "application/yaml" => jsonToYaml(normalized)
+      case _                                   => normalized
+    }
+  }
+
+  private def normalizeJson(value: Any, oas30: Boolean): Any = value match {
+    case obj: JSONObject =>
+      if (obj.has("content") && obj.get("content").isInstanceOf[JSONObject]) {
+        val content = obj.getJSONObject("content")
+        content.keySet().toArray(Array.empty[String]).toSeq.foreach { mediaKey =>
+          content.get(mediaKey) match {
+            case mediaObj: JSONObject => hoistExamples(mediaObj, oas30)
+            case _                    => // ignore
+          }
+        }
+      }
+
+      if (obj.has("parameters") && obj.get("parameters").isInstanceOf[JSONArray]) {
+        val params = obj.getJSONArray("parameters")
+        var idx    = 0
+        while (idx < params.length()) {
+          params.get(idx) match {
+            case paramObj: JSONObject => hoistExamples(paramObj, oas30)
+            case _                    => // ignore
+          }
+          idx += 1
+        }
+      }
+
+      if (obj.has("headers") && obj.get("headers").isInstanceOf[JSONObject]) {
+        val headers = obj.getJSONObject("headers")
+        headers.keySet().toArray(Array.empty[String]).toSeq.foreach { headerKey =>
+          headers.get(headerKey) match {
+            case headerObj: JSONObject => hoistExamples(headerObj, oas30)
+            case _                     => // ignore
+          }
+        }
+      }
+
+      val keys = obj.keySet().toArray(Array.empty[String]).toSeq
+      keys.foreach { key =>
+        if (key != "content" && key != "parameters" && key != "headers") {
+          val current = obj.get(key)
+          obj.put(key, normalizeJson(current, oas30))
+        }
+      }
+
+      if (obj.has("x-amf-examples")) {
+        val examples = obj.remove("x-amf-examples").asInstanceOf[JSONObject]
+        val values   = examples.keySet().toArray(Array.empty[String]).toSeq.map(k => unwrapExampleValue(examples.get(k)))
+        if (oas30) {
+          if (values.nonEmpty) obj.put("example", values.head)
+        } else {
+          obj.put("examples", valuesAsArray(values))
+        }
+      }
+
+      if (!oas30 && obj.has("example")) {
+        obj.put("examples", valuesAsArray(Seq(unwrapExampleValue(obj.remove("example")))))
+      }
+
+      if (obj.has("x-tags")) {
+        val tags = obj.remove("x-tags")
+        obj.put("tags", tags)
+      }
+
+      obj.remove("consumes")
+      obj.remove("produces")
+      obj.remove("schemes")
+      obj
+    case arr: JSONArray =>
+      var idx = 0
+      while (idx < arr.length()) {
+        arr.put(idx, normalizeJson(arr.get(idx), oas30))
+        idx += 1
+      }
+      arr
+    case other => other
+  }
+
+  private def hoistExamples(container: JSONObject, oas30: Boolean): JSONObject = {
+    if (container.has("schema") && container.get("schema").isInstanceOf[JSONObject]) {
+      val schema = container.getJSONObject("schema")
+      if (schema.has("x-amf-examples")) {
+        val examples = schema.remove("x-amf-examples").asInstanceOf[JSONObject]
+        val named = new JSONObject()
+        examples.keySet().toArray(Array.empty[String]).toSeq.foreach { name =>
+          named.put(name, new JSONObject().put("value", unwrapExampleValue(examples.get(name))))
+        }
+        container.put("examples", named)
+      }
+      container.put("schema", normalizeJson(schema, oas30))
+    }
+    container
+  }
+
+  private def valuesAsArray(values: Seq[Any]): JSONArray = {
+    val array = new JSONArray()
+    values.foreach(array.put(_))
+    array
+  }
+
+  private def jsonToYaml(json: String): String = {
+    val mapperClass = Class.forName("com.fasterxml.jackson.dataformat.yaml.YAMLMapper")
+    val mapper      = mapperClass.getDeclaredConstructor().newInstance()
+    val javaValue   = toJavaStructure(new JSONObject(json)).asInstanceOf[Object]
+    mapperClass.getMethod("writeValueAsString", classOf[Object]).invoke(mapper, javaValue).asInstanceOf[String]
+  }
+
+  private def toJavaStructure(value: Any): Any = value match {
+    case obj: JSONObject =>
+      val map = new LinkedHashMap[String, Any]()
+      obj.keySet().toArray(Array.empty[String]).toSeq.foreach { key =>
+        map.put(key, toJavaStructure(obj.get(key)))
+      }
+      map
+    case arr: JSONArray =>
+      val list = new ArrayList[Any]()
+      var idx  = 0
+      while (idx < arr.length()) {
+        list.add(toJavaStructure(arr.get(idx)))
+        idx += 1
+      }
+      list
+    case other => other
+  }
+
+  private def unwrapExampleValue(example: Any): Any = example match {
+    case obj: JSONObject if obj.length() == 1 && obj.has("value") => obj.get("value")
+    case other                                                    => other
   }
 
   protected def generateOutput(
@@ -201,12 +335,12 @@ trait CommandHelper {
         .withRenderOptions(generateOptions)
         .baseUnitClient()
         .render(unit)
-    val result = normalizeRenderedOas(spec, rendered)
+    val normalized = renderOutput(spec, rendered, config.outputMediaType)
     config.output match {
       case Some(f) =>
-        platform.write(ensureUrl(f), result)
+        platform.write(ensureUrl(f), normalized)
       case None =>
-        Future.successful(config.stdout.print(result))
+        Future.successful(config.stdout.print(normalized))
     }
   }
 
