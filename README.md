@@ -57,6 +57,40 @@ sh js-build.sh
 
 More info on how to add AMF to your project [here](https://a.ml/docs/amf/using-amf/amf_setup).
 
+## Convert RAML ZIP to OpenAPI
+
+Build the CLI jar:
+```sh
+sbt -Dfile.encoding=UTF-8 cliJVM/assembly
+```
+
+Convert to OAS 3.0 JSON:
+```sh
+java -jar amf-5.8.0-SNAPSHOT.jar translate input/<file>.zip output/<file>-oas30.json \
+  --format-in "RAML 1.0" --media-type-in "application/yaml" \
+  --format-out "OAS 3.0" --media-type-out "application/json"
+```
+
+Convert to OAS 3.0 YAML:
+```sh
+java -jar amf-5.8.0-SNAPSHOT.jar translate input/<file>.zip output/<file>-oas30.yaml \
+  --format-in "RAML 1.0" --media-type-in "application/yaml" \
+  --format-out "OAS 3.0" --media-type-out "application/yaml"
+```
+
+Convert to OAS 3.1 JSON:
+```sh
+java -jar amf-5.8.0-SNAPSHOT.jar translate input/<file>.zip output/<file>-oas31.json \
+  --format-in "RAML 1.0" --media-type-in "application/yaml" \
+  --format-out "OAS 3.1" --media-type-out "application/json"
+```
+
+Convert to OAS 3.1 YAML:
+```sh
+java -jar amf-5.8.0-SNAPSHOT.jar translate input/<file>.zip output/<file>-oas31.yaml \
+  --format-in "RAML 1.0" --media-type-in "application/yaml" \
+  --format-out "OAS 3.1" --media-type-out "application/yaml"
+```
 
 # AMF Native support
 
