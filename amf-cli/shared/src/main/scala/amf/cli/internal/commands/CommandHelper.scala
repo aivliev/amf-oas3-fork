@@ -19,6 +19,7 @@ import java.util.zip.ZipInputStream
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.matching.Regex
 import org.json.{JSONArray, JSONObject}
+import java.util.{ArrayList, LinkedHashMap}
 
 trait CommandHelper {
   val platform: Platform
@@ -175,6 +176,14 @@ trait CommandHelper {
     case _ => rendered
   }
 
+  protected def renderOutput(spec: Spec, rendered: String, outputMediaType: Option[String]): String = {
+    val normalized = normalizeRenderedOas(spec, rendered)
+    outputMediaType match {
+      case Some(mt) if mt == "application/yaml" => jsonToYaml(normalized)
+      case _                                   => normalized
+    }
+  }
+
   private def normalizeJson(value: Any, oas30: Boolean): Any = value match {
     case obj: JSONObject =>
       if (obj.has("content") && obj.get("content").isInstanceOf[JSONObject]) {
@@ -272,6 +281,31 @@ trait CommandHelper {
     array
   }
 
+  private def jsonToYaml(json: String): String = {
+    val mapperClass = Class.forName("com.fasterxml.jackson.dataformat.yaml.YAMLMapper")
+    val mapper      = mapperClass.getDeclaredConstructor().newInstance()
+    val javaValue   = toJavaStructure(new JSONObject(json)).asInstanceOf[Object]
+    mapperClass.getMethod("writeValueAsString", classOf[Object]).invoke(mapper, javaValue).asInstanceOf[String]
+  }
+
+  private def toJavaStructure(value: Any): Any = value match {
+    case obj: JSONObject =>
+      val map = new LinkedHashMap[String, Any]()
+      obj.keySet().toArray(Array.empty[String]).toSeq.foreach { key =>
+        map.put(key, toJavaStructure(obj.get(key)))
+      }
+      map
+    case arr: JSONArray =>
+      val list = new ArrayList[Any]()
+      var idx  = 0
+      while (idx < arr.length()) {
+        list.add(toJavaStructure(arr.get(idx)))
+        idx += 1
+      }
+      list
+    case other => other
+  }
+
   private def unwrapExampleValue(example: Any): Any = example match {
     case obj: JSONObject if obj.length() == 1 && obj.has("value") => obj.get("value")
     case other                                                    => other
@@ -301,7 +335,7 @@ trait CommandHelper {
         .withRenderOptions(generateOptions)
         .baseUnitClient()
         .render(unit)
-    val normalized = normalizeRenderedOas(spec, rendered)
+    val normalized = renderOutput(spec, rendered, config.outputMediaType)
     config.output match {
       case Some(f) =>
         platform.write(ensureUrl(f), normalized)
