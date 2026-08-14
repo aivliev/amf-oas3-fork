@@ -47,6 +47,8 @@ def schema_examples_to_array(schema):
                     schema["example"] = values[0]
             else:
                 schema["examples"] = values
+        if not OAS_3_0 and "example" in schema:
+            schema["examples"] = [unwrap_example_value(schema.pop("example"))]
         for key, value in schema.items():
             schema[key] = schema_examples_to_array(value)
         return schema
@@ -113,6 +115,9 @@ def walk(obj):
                     obj["example"] = values[0]
             else:
                 obj["examples"] = values
+
+        if not OAS_3_0 and "example" in obj:
+            obj["examples"] = [unwrap_example_value(obj.pop("example"))]
 
         return obj
     elif isinstance(obj, list):
