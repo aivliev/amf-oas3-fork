@@ -201,12 +201,12 @@ trait CommandHelper {
         .withRenderOptions(generateOptions)
         .baseUnitClient()
         .render(unit)
-    val result = normalizeRenderedOas(spec, rendered)
+    val normalized = normalizeRenderedOas(spec, rendered)
     config.output match {
       case Some(f) =>
-        platform.write(ensureUrl(f), result)
+        platform.write(ensureUrl(f), normalized)
       case None =>
-        Future.successful(config.stdout.print(result))
+        Future.successful(config.stdout.print(normalized))
     }
   }
 
